@@ -1,10 +1,15 @@
 import { getCurriculumNode } from "@/content/curriculum";
-import type { CurriculumProgressState } from "@/domain/curriculum";
+import type {
+  CurriculumId,
+  CurriculumProgressState,
+} from "@/domain/curriculum";
 import {
   DEFAULT_CURRICULUM_ID,
   isCurriculumGrade,
   type CurriculumGrade,
 } from "@/domain/curriculum";
+import type { Subject } from "@/domain/types";
+import { touchPilotLearnerActivity } from "@/services/pilot/learner-directory";
 import { readLearnerGrade } from "@/services/student/learner-grade";
 import { fallbackLearnerId } from "@/services/student/learner-profile";
 import {
@@ -28,6 +33,14 @@ export {
   resolveProgressCurriculumId,
 } from "./progress-scope";
 
+export type CurriculumProgressEntry = {
+  learnerId: string;
+  curriculumId: CurriculumId;
+  grade: CurriculumGrade;
+  subject: Subject;
+  conceptId: string;
+  state: CurriculumProgressState;
+};
 const STORAGE_KEY = "ivshi-curriculum-progress";
 const STORAGE_VERSION = 3;
 const listeners = new Set<() => void>();
@@ -49,6 +62,7 @@ function isState(value: unknown): value is CurriculumProgressState {
 }
 
 function emit() {
+  progressEpoch += 1;
   for (const listener of listeners) {
     listener();
   }
@@ -56,11 +70,16 @@ function emit() {
 
 export const EMPTY_CURRICULUM_PROGRESS: CurriculumProgressMap = {};
 let cachedEntries: CurriculumProgressMap | null = null;
+let progressEpoch = 0;
 let filteredCache: {
   queryKey: string;
   source: CurriculumProgressMap;
   map: CurriculumProgressMap;
 } | null = null;
+
+export function getCurriculumProgressEpoch() {
+  return progressEpoch;
+}
 
 export function subscribeCurriculumProgress(listener: () => void) {
   listeners.add(listener);
@@ -303,6 +322,31 @@ export function getAllCurriculumProgress(
   return map;
 }
 
+export function listCurriculumProgressEntriesForLearner(
+  learnerId: string,
+): CurriculumProgressEntry[] {
+  const entries = readEntries();
+  const rows: CurriculumProgressEntry[] = [];
+  for (const [key, state] of Object.entries(entries)) {
+    if (!isState(state) || state === "unvisited") {
+      continue;
+    }
+    const parsed = parseCurriculumProgressKey(key);
+    if (!parsed || parsed.learnerId !== learnerId) {
+      continue;
+    }
+    rows.push({
+      learnerId: parsed.learnerId,
+      curriculumId: parsed.curriculumId,
+      grade: parsed.grade,
+      subject: parsed.subject,
+      conceptId: parsed.conceptId,
+      state,
+    });
+  }
+  return rows;
+}
+
 export function raiseCurriculumProgress(
   conceptId: string,
   state: CurriculumProgressState,
@@ -316,6 +360,9 @@ export function raiseCurriculumProgress(
   const key = curriculumProgressKey(scope, conceptId);
   const next = { ...readEntries(), [key]: state };
   writeEntries(next);
+  touchPilotLearnerActivity(scope.learnerId, {
+    preferredGrade: scope.grade,
+  });
   return state;
 }
 

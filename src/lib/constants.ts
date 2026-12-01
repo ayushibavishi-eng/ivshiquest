@@ -14,6 +14,10 @@ export const ROUTES = {
     me: "/student/me",
     notifications: "/student/notifications",
   },
+  /** Internal creator/pilot view — not part of child navigation. */
+  pilot: {
+    home: "/pilot",
+  },
   api: {
     askIvshi: "/api/ask-ivshi",
   },

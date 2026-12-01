@@ -5,6 +5,7 @@ import {
   resolveCurriculumId,
   type CurriculumId,
 } from "@/domain/curriculum";
+import { upsertPilotLearnerDirectoryEntry } from "@/services/pilot/learner-directory";
 
 export const LEARNER_PROFILE_COOKIE = "ivshi-learner-profile";
 
@@ -144,6 +145,12 @@ export function writeLearnerProfile(profile: LearnerProfile) {
     curriculumId,
   };
   document.cookie = `${LEARNER_PROFILE_COOKIE}=${encodeURIComponent(JSON.stringify(payload))}; path=/; max-age=${COOKIE_MAX_AGE}; samesite=lax`;
+  upsertPilotLearnerDirectoryEntry({
+    learnerId: payload.learnerId,
+    displayName: payload.displayName,
+    curriculumId: payload.curriculumId,
+    touchActivity: true,
+  });
 }
 
 export function completeLearnerOnboarding(input: {

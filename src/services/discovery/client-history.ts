@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { getActiveLearnerId } from "@/services/student/active-learner";
+import { touchPilotLearnerActivity } from "@/services/pilot/learner-directory";
 import {
   DISCOVERY_COMPLETED_COOKIE,
   DISCOVERY_RECENT_COOKIE,
@@ -77,13 +78,29 @@ export function recordDiscoveryCompleted(id: string) {
       id,
     ),
   );
+  touchPilotLearnerActivity(learnerId);
 }
 
-export function readCompletedDiscoveryIds(): string[] {
-  const learnerId = getActiveLearnerId();
+export function readCompletedDiscoveryIdsForLearner(
+  learnerId: string,
+): string[] {
+  if (typeof document === "undefined") {
+    return [];
+  }
   return parseIdList(
     readScopedOrLegacy(DISCOVERY_COMPLETED_COOKIE, learnerId),
   );
+}
+
+export function readRecentDiscoveryIdsForLearner(learnerId: string): string[] {
+  if (typeof document === "undefined") {
+    return [];
+  }
+  return parseIdList(readScopedOrLegacy(DISCOVERY_RECENT_COOKIE, learnerId));
+}
+
+export function readCompletedDiscoveryIds(): string[] {
+  return readCompletedDiscoveryIdsForLearner(getActiveLearnerId());
 }
 
 export function DiscoveryDayLock({
